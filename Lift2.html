@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Lift Physics – Full Interactive Simulation</title>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; margin: 20px; color: #333; }
+h1 { margin-bottom: 5px; color: #2c3e50; }
+.main-layout { display: flex; flex-direction: column; gap: 20px; }
+
+/* Setup Overview Styles */
+.setup-panel { background: #fff; border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; align-items: center; gap: 30px; }
+.setup-info { flex: 1; }
+.setup-diagram { flex: 1; text-align: center; }
+.setup-svg { background: #fafafa; border: 1px solid #eee; border-radius: 4px; max-width: 300px; height: auto; overflow: visible !important; }
+
+/* Control Panel */
+.panel { background: white; border: 1px solid #ddd; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; max-width: 900px; margin-bottom: 15px; }
+.presets-container { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee; }
+.presets { display: flex; gap: 10px; align-items: center; }
+button { padding: 6px 12px; cursor: pointer; border-radius: 4px; border: 1px solid #2980b9; background: white; color: #2980b9; font-weight: bold; transition: 0.2s; }
+button:hover { background: #2980b9; color: white; }
+
+/* Force Boxes */
+.force-box {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: rgba(255,255,255,0.95);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.85em;
+  line-height: 1.6;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  min-width: 130px;
+  pointer-events: none;
+}
+.force-line { display: flex; justify-content: space-between; font-weight: bold; }
+.force-line span { margin-left: 8px; }
+
+/* Highlights */
+.highlight { filter: drop-shadow(0 0 6px gold); stroke-width: 6 !important; }
+
+/* Legend */
+.legend { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 10px; font-size: 0.9em; font-weight: bold; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 14px; height: 14px; border-radius: 2px; }
+
+/* Calculations Panel */
+.calc-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.calc-box { background: #fff; padding: 15px; border: 1px solid #ddd; border-radius: 8px; border-top: 4px solid #2980b9; min-height: 120px; }
+.calc-box h3 { margin-top: 0; font-size: 1em; color: #2980b9; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+.math-display { margin-top: 10px; line-height: 1.8; }
+
+/* Diagram Grid */
+.diagram-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.diagram { background: white; border: 1px solid #ddd; padding: 10px; border-radius: 8px; position: relative; }
+.zoom-controls { margin: 6px 0 10px; display: flex; gap: 6px; }
+svg { width: 100%; height: 350px; overflow: visible; }
+.force { stroke-width: 3; marker-end: url(#arrow); }
+
+/* Force Colors */
+.tension { stroke: #2980b9; fill: #2980b9; } 
+.R1 { stroke: #27ae60; fill: #27ae60; } .R2 { stroke: #f39c12; fill: #f39c12; }
+.W1 { stroke: #e74c3c; fill: #e74c3c; } .W2 { stroke: #c0392b; fill: #c0392b; }
+.WL { stroke: #922b21; fill: #922b21; } .Wsys { stroke: #000000; fill: #000000; }
+.accel { stroke: #8e44ad; stroke-dasharray: 5 3; stroke-width: 2; fill: #8e44ad; }
+
+svg text { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 16px; font-weight: bold; }
+.scale-tag { position: absolute; top: 10px; right: 10px; font-size: 0.7em; color: #777; background: #eee; padding: 2px 5px; border-radius: 3px; font-style: normal; }
+</style>
+</head>
+<body>
+
+<h1>Lift Dynamics Simulation</h1>
+
+<div class="main-layout">
+
+  <div class="setup-panel">
+    <div class="setup-info">
+      <h3>Experimental Setup</h3>
+      <p>A lift of mass <b>m<sub>L</sub></b> contains two stacked masses. <b>m₁</b> sits on <b>m₂</b>. The cable provides <b>Tension (T)</b>.</p>
+      <ul>
+        <li><b style="color:#27ae60">R₁:</b> Reaction between Mass 2 and Lift floor.</li>
+        <li><b style="color:#f39c12">R₂:</b> Reaction between Mass 1 and Mass 2.</li>
+      </ul>
+    </div>
+    <div class="setup-diagram">
+      <svg class="setup-svg" viewBox="0 0 200 240">
+        <line x1="100" y1="0" x2="100" y2="40" stroke="#2980b9" stroke-width="4" />
+        <rect x="50" y="40" width="100" height="160" fill="none" stroke="#333" stroke-width="2" />
+        <rect x="75" y="110" width="50" height="35" fill="#fef5e7" stroke="#f39c12" stroke-width="2" rx="2" />
+        <text x="92" y="132" font-size="12" fill="#d35400">m<tspan dy="4" font-size="8">1</tspan></text>
+        <rect x="65" y="145" width="70" height="45" fill="#eafaf1" stroke="#27ae60" stroke-width="2" rx="2" />
+        <text x="92" y="172" font-size="12" fill="#1e8449">m<tspan dy="4" font-size="8">2</tspan></text>
+        <text x="55" y="55" font-size="11" font-style="italic" fill="#777">m<tspan dy="4" font-size="8" font-style="normal">L</tspan></text>
+      </svg>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="legend">
+        <div class="legend-item"><div class="swatch" style="background:#2980b9"></div> Tension (T)</div>
+        <div class="legend-item"><div class="swatch" style="background:#27ae60"></div> Reaction Ground (R₁)</div>
+        <div class="legend-item"><div class="swatch" style="background:#f39c12"></div> Reaction Contact (R₂)</div>
+        <div class="legend-item"><div class="swatch" style="background:#000000"></div> Total Weight (Wₛ)</div>
+        <div class="legend-item"><div class="swatch" style="background:#8e44ad"></div> Acceleration (a)</div>
+    </div>
+    <div class="controls">
+      <label>Mass 1 (Top): <span id="m1v"></span>kg</label><input type="range" id="m1" min="10" max="250" value="70">
+      <label>Mass 2 (Bottom): <span id="m2v"></span>kg</label><input type="range" id="m2" min="10" max="250" value="100">
+      <label>Mass of Lift: <span id="mLv"></span>kg</label><input type="range" id="mL" min="400" max="1500" value="800">
+      <label>Tension (Cable): <span id="Tv"></span>N</label><input type="range" id="T" min="0" max="30000" value="12000">
+    </div>
+    <div class="presets-container">
+      <div class="presets">
+        <strong>Presets:</strong>
+        <button onclick="setPreset('stationary')">Stationary (a=0)</button>
+        <button onclick="setPreset('freefall')">Freefall (T=0)</button>
+        <button onclick="setPreset('max')">Max Thrust</button>
+        <button onclick="setPreset('descent')">Slow Descent</button>
+      </div>
+      <div class="presets">
+        <strong>Highlight Pairs (N3L):</strong>
+        <label><input type="checkbox" id="pairR1"> R₁ Pair</label>
+        <label style="margin-left:15px;"><input type="checkbox" id="pairR2"> R₂ Pair</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="calc-panel">
+    <div class="calc-box"><h3>1. Whole System Acceleration</h3><div id="math-accel" class="math-display"></div></div>
+    <div class="calc-box"><h3>2. Contact Forces (Reaction)</h3><div id="math-reaction" class="math-display"></div></div>
+  </div>
+
+  <div class="diagram-grid">
+    <div class="diagram">
+      <div class="scale-tag">Std Scale</div>
+      <h2>Whole System</h2>
+      <div class="force-box" id="sysBox"></div>
+      <div class="zoom-controls"><button onclick="zoom('sys', 1.1)">+</button><button onclick="zoom('sys', 0.9)">-</button></div>
+      <svg viewBox="0 -80 200 440">
+        <defs><marker id="arrow" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill="context-stroke"/></marker></defs>
+        <g id="sysGroup">
+          <rect x="60" y="80" width="80" height="200" fill="#eee" stroke="#333"/>
+          <line id="sysT" class="force tension"/><text id="sysTtxt" class="tension"></text>
+          <line id="sysW" class="force Wsys"/><text id="sysWtxt"></text>
+          <line id="sysA" class="force accel"/><text id="sysAtxt" class="accel"></text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="diagram">
+      <div class="scale-tag">Std Scale</div>
+      <h2>Lift Frame</h2>
+      <div class="force-box" id="liftBox"></div>
+      <div class="zoom-controls"><button onclick="zoom('lift', 1.1)">+</button><button onclick="zoom('lift', 0.9)">-</button></div>
+      <svg viewBox="0 -80 200 440">
+        <g id="liftGroup">
+          <rect x="50" y="60" width="100" height="240" fill="#f9f9f9" stroke="#333" stroke-width="2"/>
+          <line id="liftT" class="force tension"/><text id="liftTtxt" class="tension"></text>
+          <line id="liftR1" class="force R1"/><text id="liftR1txt" class="R1"></text>
+          <line id="liftW" class="force WL"/><text id="liftWtxt" style="fill:#922b21"></text>
+          <line id="liftA" class="force accel"/><text id="liftAtxt" class="accel"></text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="diagram">
+      <div class="scale-tag">Detail Scale (5x)</div>
+      <h2>Object 1 (Top)</h2>
+      <div class="force-box" id="o1Box"></div>
+      <div class="zoom-controls"><button onclick="zoom('o1', 1.1)">+</button><button onclick="zoom('o1', 0.9)">-</button></div>
+      <svg viewBox="0 0 200 360">
+        <g id="o1Group">
+          <rect x="75" y="160" width="50" height="40" fill="#dfe6e9" stroke="#555" stroke-width="2" rx="4"/>
+          <line id="o1R2" class="force R2"/><text id="o1R2txt" class="R2"></text>
+          <line id="o1W" class="force W1"/><text id="o1Wtxt" style="fill:#e74c3c"></text>
+          <line id="o1A" class="force accel"/><text id="o1Atxt" class="accel"></text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="diagram">
+      <div class="scale-tag">Detail Scale (5x)</div>
+      <h2>Object 2 (Bottom)</h2>
+      <div class="force-box" id="o2Box"></div>
+      <div class="zoom-controls"><button onclick="zoom('o2', 1.1)">+</button><button onclick="zoom('o2', 0.9)">-</button></div>
+      <svg viewBox="0 0 200 360">
+        <g id="o2Group">
+          <rect x="65" y="230" width="70" height="50" fill="#b2bec3" stroke="#2d3436" stroke-width="2" rx="4"/>
+          <line id="o2R2" class="force R2"/><text id="o2R2txt" class="R2"></text>
+          <line id="o2R1" class="force R1"/><text id="o2R1txt" class="R1"></text>
+          <line id="o2W" class="force W2"/><text id="o2Wtxt" style="fill:#c0392b"></text>
+          <line id="o2A" class="force accel"/><text id="o2Atxt" class="accel"></text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<script>
+const g = 9.81;
+const sysForceScale = 0.008; 
+const objForceScale = 0.040; 
+const accelScale = 30;
+
+let zoomLevels = { sys:1, lift:1, o1:1, o2:1 };
+const centres = { sys:[100,180], lift:[100,180], o1:[100,180], o2:[100,250] };
+
+function setPreset(type) {
+  const m1 = +document.getElementById("m1").value, m2 = +document.getElementById("m2").value, mL = +document.getElementById("mL").value;
+  const wSys = (m1 + m2 + mL) * g;
+  if(type === 'stationary') document.getElementById("T").value = Math.round(wSys);
+  if(type === 'freefall')   document.getElementById("T").value = 0;
+  if(type === 'max')        document.getElementById("T").value = 30000;
+  if(type === 'descent')    document.getElementById("T").value = Math.round(wSys * 0.7);
+  update();
+}
+
+function applyZoom(id){
+  const s = zoomLevels[id], [cx, cy] = centres[id];
+  document.getElementById(id+"Group").setAttribute("transform", `translate(${cx} ${cy}) scale(${s}) translate(${-cx} ${-cy})`);
+}
+function zoom(id,f){ zoomLevels[id] = Math.max(0.5, Math.min(zoomLevels[id]*f, 3)); applyZoom(id); }
+
+function updateBox(id, items) {
+  const box = document.getElementById(id);
+  box.innerHTML = items.map(item =>
+    `<div class="force-line" style="color:${item.color}">${item.label} <span>${item.value}</span></div>`
+  ).join("");
+}
+
+function drawArrow(line, textEl, x, y0, dir, magLen, label, scale, labelOffsetX = 12) {
+  let len = Math.abs(magLen) * scale;
+  const MAX_ARROW_PX = 140; 
+  if (len > MAX_ARROW_PX) len = MAX_ARROW_PX;
+  const y2 = y0 - (dir * len);
+  line.setAttribute("x1", x); line.setAttribute("x2", x); line.setAttribute("y1", y0); line.setAttribute("y2", y2);
+  textEl.setAttribute("x", x + labelOffsetX); textEl.setAttribute("y", y2 - (4 * dir));
+  textEl.textContent = label;
+  line.style.opacity = (magLen < 0.1) ? "0" : "1";
+  textEl.style.opacity = (magLen < 0.1) ? "0" : "1";
+}
+
+function applyHighlight() {
+  const r1 = document.getElementById("pairR1").checked;
+  const r2 = document.getElementById("pairR2").checked;
+  document.querySelectorAll(".R1").forEach(el => el.classList.toggle("highlight", r1));
+  document.querySelectorAll(".R2").forEach(el => el.classList.toggle("highlight", r2));
+}
+
+function update() {
+  const m1 = +document.getElementById("m1").value, m2 = +document.getElementById("m2").value;
+  const mL = +document.getElementById("mL").value, T = +document.getElementById("T").value;
+  const w1 = m1*g, w2 = m2*g, wL = mL*g, wSys = w1+w2+wL, mTot = m1+m2+mL;
+  const a = (T - wSys) / mTot;
+  const r2 = Math.max(0, m1 * (g + a)), r1 = Math.max(0, (m1 + m2) * (g + a));
+
+  document.getElementById("m1v").textContent = m1;
+  document.getElementById("m2v").textContent = m2;
+  document.getElementById("mLv").textContent = mL;
+  document.getElementById("Tv").textContent = T;
+
+  if (window.katex) {
+    const accelMath = `\\begin{aligned} m_{tot} &= ${mTot.toFixed(1)} \\text{ kg} \\\\ a &= \\frac{T - m_{tot}g}{m_{tot}} = \\frac{${T} - ${wSys.toFixed(1)}}{${mTot.toFixed(1)}} \\\\ a &= ${a.toFixed(2)} \\text{ m/s}^2 \\end{aligned}`;
+    const reactionMath = `\\begin{aligned} R_2 &= m_1(g + a) = ${m1}(9.81 + ${a.toFixed(2)}) \\\\ R_2 &= ${r2.toFixed(1)} \\text{ N} \\\\[1em] R_1 &= (m_1 + m_2)(g + a) = ${m1 + m2}(9.81 + ${a.toFixed(2)}) \\\\ R_1 &= ${r1.toFixed(1)} \\text{ N} \\end{aligned}`;
+    katex.render(accelMath, document.getElementById("math-accel"), { displayMode: true });
+    katex.render(reactionMath, document.getElementById("math-reaction"), { displayMode: true });
+  }
+
+  drawArrow(sysT, sysTtxt, 100, 80, 1, T, "T", sysForceScale);
+  drawArrow(sysW, sysWtxt, 100, 280, -1, wSys, "Wₛ", sysForceScale);
+  drawArrow(sysA, sysAtxt, 160, 180, Math.sign(a), Math.abs(a), "a", accelScale);
+
+  drawArrow(liftT, liftTtxt, 100, 60, 1, T, "T", sysForceScale, -25);
+  drawArrow(liftR1, liftR1txt, 100, 300, -1, r1, "R₁", sysForceScale);
+  drawArrow(liftW, liftWtxt, 75, 180, -1, wL, "Wₗ", sysForceScale);
+  drawArrow(liftA, liftAtxt, 170, 180, Math.sign(a), Math.abs(a), "a", accelScale);
+
+  drawArrow(o1R2, o1R2txt, 100, 160, 1, r2, "R₂", objForceScale);
+  drawArrow(o1W,  o1Wtxt,  100, 200, -1, w1, "W₁", objForceScale);
+  drawArrow(o1A,  o1Atxt,  160, 180, Math.sign(a), Math.abs(a), "a", accelScale);
+
+  drawArrow(o2R2, o2R2txt, 100, 230, -1, r2, "R₂", objForceScale, -30);
+  drawArrow(o2R1, o2R1txt, 100, 280, 1, r1, "R₁", objForceScale);
+  drawArrow(o2W,  o2Wtxt,  75, 255, -1, w2, "W₂", objForceScale);
+  drawArrow(o2A,  o2Atxt,  160, 255, Math.sign(a), Math.abs(a), "a", accelScale);
+
+  updateBox("sysBox", [{label:"T", value:`${T.toFixed(1)} N`, color:"#2980b9"},{label:"Wₛ", value:`${wSys.toFixed(1)} N`, color:"#000"},{label:"a", value:`${a.toFixed(2)} m/s²`, color:"#8e44ad"}]);
+  updateBox("liftBox", [{label:"T", value:`${T.toFixed(1)} N`, color:"#2980b9"},{label:"R₁", value:`${r1.toFixed(1)} N`, color:"#27ae60"},{label:"Wₗ", value:`${wL.toFixed(1)} N`, color:"#922b21"},{label:"a", value:`${a.toFixed(2)} m/s²`, color:"#8e44ad"}]);
+  updateBox("o1Box", [{label:"R₂", value:`${r2.toFixed(1)} N`, color:"#f39c12"},{label:"W₁", value:`${w1.toFixed(1)} N`, color:"#e74c3c"},{label:"a", value:`${a.toFixed(2)} m/s²`, color:"#8e44ad"}]);
+  updateBox("o2Box", [{label:"R₂", value:`${r2.toFixed(1)} N`, color:"#f39c12"},{label:"R₁", value:`${r1.toFixed(1)} N`, color:"#27ae60"},{label:"W₂", value:`${w2.toFixed(1)} N`, color:"#c0392b"},{label:"a", value:`${a.toFixed(2)} m/s²`, color:"#8e44ad"}]);
+  
+  applyHighlight();
+}
+
+["m1","m2","mL","T"].forEach(id => document.getElementById(id).addEventListener("input", update));
+["pairR1","pairR2"].forEach(id => document.getElementById(id).addEventListener("change", applyHighlight));
+window.onload = () => { update(); ["sys","lift","o1","o2"].forEach(id => applyZoom(id)); };
+</script>
+</body>
+</html>
